@@ -67,8 +67,8 @@ using void_ptr = unique_ptr_free<void>;
 #define COLOR_RED "\033[31m"
 
 #define INTERNAL_LOG(color, format_str, ...) Logger::Log(std::filesystem::path(__FILE__).stem().string(), Logger::Format(format_str __VA_OPT__(,) __VA_ARGS__), color)
-#define LOG(format_str, ...) INTERNAL_LOG(Logger::Severity::Info, format_str, ##__VA_ARGS__)
-#define LOG_WARNING(format_str, ...) INTERNAL_LOG(Logger::Severity::Warning, format_str, ##__VA_ARGS__)
-#define LOG_ERROR(format_str, ...) INTERNAL_LOG(Logger::Severity::Error, format_str, ##__VA_ARGS__)
+#define LOG(format_str, ...) INTERNAL_LOG(Logger::Severity::Info, format_str __VA_OPT__(,) __VA_ARGS__)
+#define LOG_WARNING(format_str, ...) INTERNAL_LOG(Logger::Severity::Warning, format_str __VA_OPT__(,) __VA_ARGS__)
+#define LOG_ERROR(format_str, ...) INTERNAL_LOG(Logger::Severity::Error, format_str __VA_OPT__(,) __VA_ARGS__)
 
 #include "Utils/debugbreak.h"
