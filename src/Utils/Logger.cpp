@@ -1,11 +1,12 @@
 #include "Logger.h"
+#include <utility>
 
 std::array<Logger::LogEntry, Logger::MAX_TRACKED_MESSAGES> Logger::_recentMessages{};
 std::mutex Logger::_mutex;
 
 const char* GetColor(Logger::Severity severity)
 {
-    switch (severity)
+    switch (severity) 
     {
         case Logger::Severity::Info:
             return COLOR_WHITE;
@@ -15,10 +16,8 @@ const char* GetColor(Logger::Severity severity)
 
         case Logger::Severity::Error:
             return COLOR_RED;
-
-        default:
-            return "";
     }
+    std::unreachable();
 }
 
 void Logger::Log(const std::string &origin, const std::string &message, Severity severity)
@@ -42,12 +41,12 @@ void Logger::Log(const std::string &str, Severity severity)
 
         if (entry.count <= GROUP_AFTER)
         {
-            std::cout << GetColor(severity) << str << COLOR_WHITE << std::endl;
+            std::println("{}{} {}", GetColor(severity), str, COLOR_WHITE);
             entry.lastPrinted = now;
         }
         else if (now - entry.lastPrinted >= THROTTLE_INTERVAL)
         {
-            std::cout << GetColor(severity) << str << " (" << entry.count << "x)" << COLOR_WHITE << std::endl;
+            std::println("{}{} ({}x){}", GetColor(severity), str, entry.count, COLOR_WHITE);
             entry.lastPrinted = now;
         }
 

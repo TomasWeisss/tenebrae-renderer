@@ -21,6 +21,10 @@ if (-not (Get-Command cl.exe -ErrorAction SilentlyContinue)) {
     & "$vsDir\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
 }
 
+# The presets don't pin a compiler (they're shared with macOS), CMake picks these up on first configure
+$env:CC = 'cl'
+$env:CXX = 'cl'
+
 if ($args.Count -gt 0) {
     $rest = if ($args.Count -gt 1) { $args[1..($args.Count - 1)] } else { @() }
     & $args[0] @rest

@@ -1,0 +1,44 @@
+Yes, it's reasonable, and it's cheap to do right now.
+
+Why the risk is low
+- The codebase is small. It's main.cpp plus the Logger and Paths utilities, and it already uses C++20 features (requires, std::format_string, __VA_OPT__), so there's nothing old to migrate.
+- The dependencies don't care which standard you use. GLFW, volk and shaderc expose C APIs, and GLM 1.0.1 is header-only and compiles fine under C++23. Everything is built from source through fetch-deps.cmake, so binary compatibility between prebuilt libraries isn't an issue.
+- The change is one line in CMakeLists.txt: cxx_std_20 → cxx_std_23.
+
+The catch is MSVC. Your preset uses cl 19.43 (VS 2022 17.13). On that compiler, C++23 is only available as /std:c++latest or /std:c++23preview, not a stable /std:c++23 mode. That means:
+- Microsoft doesn't promise the library's binary layout stays fixed under that switch. That matters for shipping prebuilt libraries, but not for an app built entirely from source like yours.
+- /std:c++latest can also turn on some C++26 features, and a compiler update can occasionally change behaviour.
+- clangd and IntelliSense sometimes lag on the newest library features.
+
+For a personal renderer, none of that is a real blocker.
+
+What you'd get that fits this code
+- std::print / std::println: your Logger could print directly instead of building a std::string with std::format and then sending it to a stream.
+- std::expected<T, VkResult>: a clean way to return errors from Vulkan setup code without exceptions.
+- std::to_underlying: for converting enums like Logger::Severity to their integer values.
+- Smaller conveniences: std::unreachable(), deducing this, std::ranges::to, and multi-argument operator[], which suits matrix or grid types.
+- import std works on MSVC, but CMake's support for it is still experimental and it overlaps with your precompiled header, so I'd skip it for now.
+
+One small issue I noticed, unrelated to the upgrade: INTERNAL_LOG uses __VA_OPT__, but LOG, LOG_WARNING and LOG_ERROR use the GNU ##__VA_ARGS__ extension. If you ever build with clang and -pedantic, that will produce warnings. Switching those three to __VA_OPT__ too would make them consistent.
+
+Want me to make the switch and check that it still builds?
+
+4. Return errors with std::expected. Every setup step in main currently does a LOG_ERROR and then return 0. Once you split this into Application, functions like CreateInstance() -> std::expected<VkInstance, VkResult> can be chained with .and_then(...) / .or_else(...). That gives you clean error passing without exceptions.
+
+5. Clean up Vulkan handles with RAII and std::e and instance leak on every early return. You.and_then(...) / .or_else(...). That gives you clean error passing without exceptions.
+
+5. Clean up Vulkan handles with RAII and std::e and instance leak on every early return. Youcan wrap the handles in std::unique_ptr with a deleter (you already have this pattern in free_deleter). C++23's std::out_ptr lets the C API write straight into the smart pointer:
+vkCreateInstance(&info, nullptr, std::out_ptr(instance));
+This also lets you make free_deleter::operator() static, which is another C++23 feature.
+
+6. Check layers with std::ranges::contains. Yolidation without checking it's installed.std::ranges::contains (or contains_subrange) on the result of vkEnumerateInstanceLayerProperties makes that check a one-liner.
+
+7. Use views::enumerate, views::zip and ranges::to for device selection. When you pick physical devices and queue families, for (auto [i, family] : std::views::enumerate(queueFamilies)) replaces index loops.
+std::ranges::to<std::vector>() turns a filtere
+
+8. Add std::stacktrace to LOG_ERROR. It pairs well with debugbreak.h, since you can print std::stacktrace::current() when a Vulkan validation error fires.
+
+9. Keep these in mind for later code:
+- Deducing this: removes the duplicated const places CRTP in wrapper classes.
+- Multi-argument operator[] and std::mdspan: for grids, image data and matrix-like types.
+- uz suffix for size_t literals.
